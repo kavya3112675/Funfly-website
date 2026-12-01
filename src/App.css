@@ -5760,7 +5760,6 @@ section[id] {
 .funfly-admin-topbar span, .admin-eyebrow {
   color: #ef8b24; font-size: 12px; font-weight: 800; letter-spacing: 2px;
 }
-.funfly-admin-topbar h1 { margin: 6px 0 0; color: var(--navy-dark);}
 .funfly-admin-topbar button, .admin-actions button {
   border: 1px solid #dce3ef; background: #fff; color: #17233d;
   border-radius: 10px; padding: 12px 18px; font-weight: 700; cursor: pointer;

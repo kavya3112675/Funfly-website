@@ -1176,7 +1176,6 @@ Your journey, our responsibility.
         <div className="funfly-admin-topbar">
           <div>
             <span>FUNFLY HOLIDAYS</span>
-            <h1>Admin {adminToken ? "Dashboard" : "Login"}</h1>
           </div>
           <button type="button" onClick={() => { setShowAdmin(false); window.scrollTo(0, 0); }}>
             ← Back to Website
