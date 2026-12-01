@@ -2337,13 +2337,28 @@ Your journey, our responsibility.
 
         <h2>Captured Moments & Stories</h2>
 
-        <div className="gallery-grid">
-          {(galleryItems.length ? galleryItems : galleryPhotos.map((photo, index) => ({ _id: photo, imageUrl: `https://images.unsplash.com/${photo}?w=700`, title: `FunFly Travel Memory ${index + 1}` }))).map((photo, index) => (
-            <div className="gallery-image" key={photo._id || photo.imageUrl}>
-              <img src={photo.imageUrl} alt={photo.title || `FunFly Travel Memory ${index + 1}`} loading="lazy" />
-            </div>
-          ))}
-        </div>
+        
+<div className="gallery-grid">
+  {(galleryItems.length
+    ? galleryItems
+    : galleryPhotos.map((photo, index) => ({
+        _id: photo,
+        imageUrl: `https://images.unsplash.com/${photo}?w=700`,
+        title: `FunFly Travel Memory ${index + 1}`,
+      }))
+  )
+    .slice(0, 5)
+    .map((photo, index) => (
+      <div className="gallery-image" key={photo._id || photo.imageUrl}>
+        <img
+          src={photo.imageUrl}
+          alt={photo.title || `FunFly Travel Memory ${index + 1}`}
+          loading="lazy"
+        />
+      </div>
+    ))}
+</div>
+
 
         <div className="gallery-button-container">
           <button
