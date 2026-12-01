@@ -284,6 +284,13 @@ function App() {
 
   const [showEnquiry, setShowEnquiry] = useState(false);
   const [showQuotation, setShowQuotation] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewName, setReviewName] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewPackage, setReviewPackage] = useState("");
+  const [approvedReviews, setApprovedReviews] = useState([]);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const [showPhotoGallery, setShowPhotoGallery] = useState(false);
 
   // Admin login and dashboard
@@ -295,6 +302,11 @@ function App() {
   const [adminError, setAdminError] = useState("");
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminEnquiries, setAdminEnquiries] = useState([]);
+
+  const [adminReviews, setAdminReviews] = useState([]);
+  const [reviewError, setReviewError] = useState("");
+  const [reviewMessage, setReviewMessage] = useState("");
+
   const [activeAdminTab, setActiveAdminTab] = useState("dashboard");
   const [galleryItems, setGalleryItems] = useState([]);
   const [galleryFile, setGalleryFile] = useState(null);
@@ -376,6 +388,32 @@ const loadAdminEnquiries = async (token = adminToken) => {
 };
 
 
+const loadAdminReviews = async () => {
+  setReviewLoading(true);
+  setReviewError("");
+  setReviewMessage("");
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/reviews`, {
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+      },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to load reviews");
+    }
+
+    setAdminReviews(Array.isArray(data) ? data : []);
+  } catch (error) {
+    setReviewError(error.message || "Unable to load reviews");
+  } finally {
+    setReviewLoading(false);
+  }
+};
+
   const openAdmin = () => {
     setShowAdmin(true);
     setShowEnquiry(false);
@@ -448,6 +486,137 @@ const loadAdminEnquiries = async (token = adminToken) => {
     }
   };
 
+const updateAdminReviewStatus = async (id, status) => {
+  try {
+    setReviewError("");
+    setReviewMessage("");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/reviews/${id}/status`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status }),
+      }
+    );
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.message || "Review status update failed.");
+    }
+
+    setAdminReviews((items) =>
+      items.map((item) =>
+        item._id === id ? { ...item, status } : item
+      )
+    );
+
+    setReviewMessage(`Review ${status.toLowerCase()} successfully!`);
+  } catch (error) {
+    setReviewError(error.message || "Unable to update review.");
+  }
+};
+
+const deleteAdminReview = async (id) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this review?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setReviewError("");
+    setReviewMessage("");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/reviews/${id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+        },
+      }
+    );
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to delete review.");
+    }
+
+    setAdminReviews((items) =>
+      items.filter((item) => item._id !== id)
+    );
+
+    setReviewMessage("Review deleted successfully!");
+  } catch (error) {
+    setReviewError(error.message || "Unable to delete review.");
+  }
+};
+
+const submitCustomerReview = async (e) => {
+  e.preventDefault();
+
+  if (!reviewName.trim() || !reviewComment.trim()) {
+    alert("Please fill all required fields.");
+    return;
+  }
+
+  try {
+    setReviewLoading(true);
+
+    const response = await fetch(`${API_BASE_URL}/api/reviews`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        customerName: reviewName,
+        rating: Number(reviewRating),
+        comment: reviewComment,
+        packageName: reviewPackage || "General Experience",
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to submit review");
+    }
+
+    alert("Thank you! Your review is submitted and waiting for approval.");
+
+    setReviewName("");
+    setReviewRating(5);
+    setReviewComment("");
+    setReviewPackage("");
+    setShowReviewForm(false);
+  } catch (error) {
+    alert(error.message || "Something went wrong!");
+  } finally {
+    setReviewLoading(false);
+  }
+};
+
+const loadApprovedReviews = async () => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/reviews/approved`);
+
+    if (!response.ok) {
+      throw new Error("Failed to load reviews");
+    }
+
+    const data = await response.json();
+    setApprovedReviews(data);
+  } catch (error) {
+    console.error("Reviews loading error:", error);
+  }
+};
+
 const deleteAdminEnquiry = async (id) => {
   const confirmed = window.confirm(
     "Are you sure you want to delete this enquiry? This action cannot be undone."
@@ -458,13 +627,13 @@ const deleteAdminEnquiry = async (id) => {
   try {
     const response = await fetch(
   `${API_BASE_URL}/api/enquiries/${id}`,
-  {
-    method: "DELETE",
-    headers: {
-      Authorization: `Bearer ${adminToken}`,
-    },
-  }
-);
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+      },
+    }
+  );
 
     const data = await response.json();
 
@@ -501,8 +670,8 @@ const deleteAdminEnquiry = async (id) => {
   useEffect(() => {
     loadGalleryItems();
     loadPublicPackages();
+    loadApprovedReviews();
   }, []);
-
   const loadPublicPackages = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/api/packages`);
@@ -1074,7 +1243,8 @@ Your journey, our responsibility.
               </div>
             </div>
 
-            <div className="admin-management-tabs">
+            
+<div className="admin-management-tabs">
   <button
     type="button"
     className={activeAdminTab === "dashboard" ? "active" : ""}
@@ -1090,6 +1260,18 @@ Your journey, our responsibility.
   >
     Customer Enquiries
   </button>
+
+  
+<button
+  type="button"
+  className={activeAdminTab === "reviews" ? "active" : ""}
+  onClick={() => {
+    setActiveAdminTab("reviews");
+    loadAdminReviews();
+  }}
+>
+  Customer Reviews
+</button>
 
   <button
     type="button"
@@ -1306,7 +1488,89 @@ Your journey, our responsibility.
                   </table>
                 </div>
               </>
-            ) : activeAdminTab === "gallery" ? (
+
+) : activeAdminTab === "reviews" ? (
+  <div className="admin-gallery-manager">
+    <div className="admin-gallery-intro">
+      <div>
+        <p className="admin-eyebrow">CUSTOMER FEEDBACK</p>
+        <h3>Customer Reviews Manager</h3>
+        <p>Review customer feedback and approve reviews to display on your website.</p>
+      </div>
+
+      <div className="admin-gallery-count">
+        <strong>{adminReviews.length}</strong>
+        <span>Total Reviews</span>
+      </div>
+    </div>
+
+    {reviewError && <div className="admin-error">{reviewError}</div>}
+    {reviewMessage && <div className="admin-success">{reviewMessage}</div>}
+
+    {reviewLoading ? (
+      <div className="admin-gallery-empty">Loading customer reviews...</div>
+    ) : adminReviews.length === 0 ? (
+      <div className="admin-gallery-empty">No customer reviews received yet.</div>
+    ) : (
+      <div className="admin-reviews-list">
+        {adminReviews.map((review) => (
+          <article className="admin-review-card" key={review._id}>
+            <div className="admin-review-header">
+              <div>
+                <strong>{review.customerName}</strong>
+                <small>{review.packageName || "General Experience"}</small>
+              </div>
+
+              <span className={`admin-review-status ${(review.status || "Pending").toLowerCase()}`}>
+                {review.status || "Pending"}
+              </span>
+            </div>
+
+            <div className="admin-review-stars">
+              {"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}
+              {"☆".repeat(5 - Math.max(0, Math.min(5, Number(review.rating) || 0)))}
+            </div>
+
+            <p>{review.comment}</p>
+
+            <small>
+              {review.createdAt
+                ? new Date(review.createdAt).toLocaleDateString("en-IN")
+                : ""}
+            </small>
+
+            <div className="admin-review-actions">
+              <button
+                type="button"
+                onClick={() => updateAdminReviewStatus(review._id, "Approved")}
+                disabled={reviewLoading || review.status === "Approved"}
+              >
+                ✓ Approve
+              </button>
+
+              <button
+                type="button"
+                onClick={() => updateAdminReviewStatus(review._id, "Rejected")}
+                disabled={reviewLoading || review.status === "Rejected"}
+              >
+                ✕ Reject
+              </button>
+
+              <button
+                type="button"
+                onClick={() => deleteAdminReview(review._id)}
+                disabled={reviewLoading}
+              >
+                🗑 Delete
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    )}
+  </div>
+) : activeAdminTab === "gallery" ? (
+
               <div className="admin-gallery-manager">
                 <div className="admin-gallery-intro">
                   <div>
@@ -1989,6 +2253,100 @@ Your journey, our responsibility.
           </div>
         </div>
       </section>
+
+{/* CUSTOMER REVIEWS SECTION */}
+<section className="reviews-section" id="reviews">
+  <div className="reviews-container">
+    <div className="reviews-heading">
+      <span>TRAVELLER EXPERIENCES</span>
+      <h2>What Our Customers Say</h2>
+      <p>Real experiences from our happy travellers.</p>
+    </div>
+
+    <div className="reviews-grid">
+      {approvedReviews.length > 0 ? (
+        approvedReviews.map((review) => (
+          <div className="review-card" key={review._id}>
+            <div className="review-stars">
+              {"★".repeat(review.rating)}
+              {"☆".repeat(5 - review.rating)}
+            </div>
+            <p>"{review.comment}"</p>
+            <h3>{review.customerName}</h3>
+            <small>{review.packageName}</small>
+          </div>
+        ))
+      ) : (
+        <p className="no-reviews">
+          Be the first to share your travel experience!
+        </p>
+      )}
+    </div>
+
+    <button
+      className="write-review-btn"
+      onClick={() => setShowReviewForm(true)}
+    >
+      Write a Review <Star size={17} />
+    </button>
+
+    {showReviewForm && (
+      <div className="review-modal-overlay">
+        <div className="review-modal">
+          <button
+            className="review-close-btn"
+            onClick={() => setShowReviewForm(false)}
+          >
+            ×
+          </button>
+
+          <h2>Share Your Experience</h2>
+          <p>Your feedback means a lot to us!</p>
+
+          <form onSubmit={submitCustomerReview}>
+            <input
+              type="text"
+              placeholder="Your Name"
+              value={reviewName}
+              onChange={(e) => setReviewName(e.target.value)}
+              required
+            />
+
+            <select
+              value={reviewRating}
+              onChange={(e) => setReviewRating(e.target.value)}
+            >
+              <option value="5">★★★★★ - Excellent</option>
+              <option value="4">★★★★ - Very Good</option>
+              <option value="3">★★★ - Good</option>
+              <option value="2">★★ - Average</option>
+              <option value="1">★ - Poor</option>
+            </select>
+
+            <input
+              type="text"
+              placeholder="Package Name (Optional)"
+              value={reviewPackage}
+              onChange={(e) => setReviewPackage(e.target.value)}
+            />
+
+            <textarea
+              placeholder="Write your travel experience..."
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              required
+            />
+
+            <button type="submit" disabled={reviewLoading}>
+              {reviewLoading ? "Submitting..." : "Submit Review"}
+            </button>
+          </form>
+        </div>
+      </div>
+    )}
+  </div>
+</section>
+
             {/* GALLERY SECTION */}
 
       <section className="gallery-section" id="gallery">

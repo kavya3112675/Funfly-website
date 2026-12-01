@@ -5,6 +5,7 @@ require("dotenv").config();
 const connectDB = require("./config/db");
 const adminRoutes = require("./routes/adminRoutes");
 const enquiryRoutes = require("./routes/enquiryRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
 const galleryRoutes = require("./routes/galleryRoutes");
 const packageRoutes = require("./routes/packageRoutes");
 
@@ -15,6 +16,7 @@ app.use(express.json());
 
 app.use("/api/admin", adminRoutes);
 app.use("/api/enquiries", enquiryRoutes);
+app.use("/api/reviews", reviewRoutes);
 app.use("/api/gallery", galleryRoutes);
 app.use("/api/packages", packageRoutes);
 
