@@ -2347,7 +2347,7 @@ Your journey, our responsibility.
         title: `FunFly Travel Memory ${index + 1}`,
       }))
   )
-    .slice(0, 5)
+    .slice(0, 6)
     .map((photo, index) => (
       <div className="gallery-image" key={photo._id || photo.imageUrl}>
         <img
