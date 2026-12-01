@@ -5960,3 +5960,31 @@ section[id] {
 .admin-gallery-card button { width:calc(100% - 24px); margin:0 12px 12px; padding:9px; border:1px solid #f0caca; border-radius:8px; background:#fff5f5; color:#b42318; font-weight:800; cursor:pointer; }
 .admin-gallery-card button:disabled { opacity:.5; cursor:wait; }
 @media(max-width:650px) { .admin-management-tabs { display:grid; grid-template-columns:1fr 1fr; } .admin-management-tabs button { padding:10px 8px; font-size:12px; } .admin-gallery-intro { align-items:flex-start; flex-direction:column; } .admin-gallery-fields { grid-template-columns:1fr; } .admin-gallery-count { min-width:0; } .admin-upload-submit { width:100%; } }
+
+/* TOUR PACKAGE ADMIN ACTIONS */
+.admin-package-card button { width:auto; min-width:72px; margin:0 6px 12px; padding:9px 12px; border:1px solid #dce3ef; border-radius:8px; background:#f3f6fb; color:#18345c; font-weight:800; cursor:pointer; }
+.admin-package-card button:last-child { border-color:#f0caca; background:#fff5f5; color:#b42318; }
+.admin-package-card button:disabled { opacity:.5; cursor:wait; }
+.admin-gallery-upload h3 { margin:0; color:#17233d; }
+.admin-gallery-upload > label input[type="checkbox"] { width:18px; height:18px; }
+@media(max-width:650px) { .admin-package-card button { margin:0 4px 10px; } }
+
+
+
+/* ADMIN DASHBOARD - FIX SELECT / DROPDOWN TEXT VISIBILITY */
+.funfly-admin-page .admin-enquiry-table select,
+.funfly-admin-page select {
+  color: #17233d !important;
+  -webkit-text-fill-color: #17233d !important;
+  background-color: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  font-weight: 700;
+  opacity: 1 !important;
+}
+
+.funfly-admin-page .admin-enquiry-table select option,
+.funfly-admin-page select option {
+  color: #17233d !important;
+  background-color: #ffffff !important;
+  -webkit-text-fill-color: #17233d !important;
+}
