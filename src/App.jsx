@@ -22,9 +22,7 @@ import "./App.css";
 import "./Funfly-style.css";
 
 // Deployed FunFly Holidays backend
-const API_BASE_URL = import.meta.env.DEV
-  ? "http://localhost:5000"
-  : "https://funfly-website.onrender.com";
+const API_BASE_URL = "https://funfly-website.onrender.com";
 
 const saveEnquiryToDatabase = async (enquiryData) => {
   const response = await fetch(`${API_BASE_URL}/api/enquiries`, {
@@ -297,7 +295,7 @@ function App() {
   const [adminError, setAdminError] = useState("");
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminEnquiries, setAdminEnquiries] = useState([]);
-  const [activeAdminTab, setActiveAdminTab] = useState("enquiries");
+  const [activeAdminTab, setActiveAdminTab] = useState("dashboard");
   const [galleryItems, setGalleryItems] = useState([]);
   const [galleryFile, setGalleryFile] = useState(null);
   const [galleryTitle, setGalleryTitle] = useState("");
@@ -336,35 +334,54 @@ function App() {
   // ADMIN LOGIN + ENQUIRY DASHBOARD
   // =====================================
 
-  const loadAdminEnquiries = async (token = adminToken) => {
-    setAdminLoading(true);
-    setAdminError("");
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/enquiries`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json().catch(() => []);
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          localStorage.removeItem("funflyAdminToken");
-          setAdminToken("");
-        }
-        throw new Error(data.message || "Unable to load enquiries.");
-      }
-      setAdminEnquiries(Array.isArray(data) ? data : []);
-    } catch (error) {
-      setAdminError(error.message || "Unable to connect to the server.");
-    } finally {
-      setAdminLoading(false);
+  
+const loadAdminEnquiries = async (token = adminToken) => {
+  setAdminLoading(true);
+  setAdminError("");
+
+  try {
+    const savedToken = token || localStorage.getItem("funflyAdminToken");
+
+    if (!savedToken) {
+      throw new Error("Admin session expired. Please login again.");
     }
-  };
+
+    const response = await fetch(`${API_BASE_URL}/api/enquiries`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${savedToken}`,
+      },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        localStorage.removeItem("funflyAdminToken");
+        setAdminToken("");
+        setAdminEnquiries([]);
+      }
+
+      throw new Error(data.message || "Unable to load enquiries.");
+    }
+
+    setAdminEnquiries(Array.isArray(data) ? data : []);
+
+  } catch (error) {
+    setAdminError(error.message || "Unable to connect to server.");
+  } finally {
+    setAdminLoading(false);
+  }
+};
+
 
   const openAdmin = () => {
     setShowAdmin(true);
     setShowEnquiry(false);
     setShowQuotation(false);
     setShowPhotoGallery(false);
-    setActiveAdminTab("enquiries");
+    setActiveAdminTab("dashboard");
     setMenuOpen(false);
     window.scrollTo(0, 0);
     const savedToken = localStorage.getItem("funflyAdminToken");
@@ -375,27 +392,33 @@ function App() {
   };
 
   const handleAdminLogin = async (e) => {
-    e.preventDefault();
-    setAdminLoading(true);
-    setAdminError("");
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(adminLogin),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || "Login failed.");
-      if (!data.token) throw new Error("Login token was not received.");
-      localStorage.setItem("funflyAdminToken", data.token);
-      setAdminToken(data.token);
-      await loadAdminEnquiries(data.token);
-    } catch (error) {
-      setAdminError(error.message || "Login failed. Please try again.");
-    } finally {
-      setAdminLoading(false);
-    }
-  };
+  e.preventDefault();
+  setAdminLoading(true);
+  setAdminError("");
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(adminLogin),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) throw new Error(data.message || "Login failed.");
+    if (!data.token) throw new Error("Login token was not received.");
+
+    localStorage.setItem("funflyAdminToken", data.token);
+    setAdminToken(data.token);
+    setActiveAdminTab("dashboard");
+
+    await loadAdminEnquiries(data.token);
+  } catch (error) {
+    setAdminError(error.message || "Login failed. Please try again.");
+  } finally {
+    setAdminLoading(false);
+  }
+};
 
   const logoutAdmin = () => {
     localStorage.removeItem("funflyAdminToken");
@@ -870,7 +893,77 @@ Your journey, our responsibility.
   // =====================================
   // ADMIN PAGE
   // =====================================
+  // ADMIN DASHBOARD ANALYTICS
+  const totalEnquiries = adminEnquiries.length;
 
+  const pendingEnquiries = adminEnquiries.filter(
+    item => (item.status || "Pending") === "Pending"
+  ).length;
+
+  const contactedEnquiries = adminEnquiries.filter(
+    item => item.status === "Contacted"
+  ).length;
+
+  const completedEnquiries = adminEnquiries.filter(
+    item => item.status === "Completed"
+  ).length;
+
+  const totalTravellers = adminEnquiries.reduce(
+    (sum, item) => sum + (Number(item.travelers) || 1),
+    0
+  );
+
+  const monthlyEnquiries = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - index));
+
+    const key = `${date.getFullYear()}-${String(
+      date.getMonth() + 1
+    ).padStart(2, "0")}`;
+
+    const label = date.toLocaleDateString("en-IN", {
+      month: "short",
+    });
+
+    const count = adminEnquiries.filter(item => {
+      if (!item.createdAt) return false;
+
+      const created = new Date(item.createdAt);
+
+      return (
+        `${created.getFullYear()}-${String(
+          created.getMonth() + 1
+        ).padStart(2, "0")}` === key
+      );
+    }).length;
+
+    return { label, count };
+  });
+
+  const maxMonthlyEnquiries = Math.max(
+    1,
+    ...monthlyEnquiries.map(item => item.count)
+  );
+
+  const destinationCounts = adminEnquiries.reduce((acc, item) => {
+    const destination = (
+      item.packageName || item.destination || ""
+    ).trim();
+
+    if (destination) {
+      acc[destination] = (acc[destination] || 0) + 1;
+    }
+
+    return acc;
+  }, {});
+
+  const popularDestinations = Object.entries(destinationCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  const recentEnquiries = adminEnquiries.slice(0, 5);
+  
   if (showAdmin) {
     return (
       <div className="funfly-admin-page">
@@ -929,20 +1022,202 @@ Your journey, our responsibility.
                 <p>Manage customer enquiries and website gallery photos from one place.</p>
               </div>
               <div className="admin-actions">
-                <button type="button" onClick={() => activeAdminTab === "enquiries" ? loadAdminEnquiries() : activeAdminTab === "gallery" ? loadGalleryItems() : loadAdminPackages()} disabled={adminLoading || galleryBusy || packageBusy}>
-                  ↻ Refresh
+                <button
+  type="button"
+  onClick={() =>
+  activeAdminTab === "dashboard" || activeAdminTab === "enquiries"
+    ? loadAdminEnquiries()
+    : activeAdminTab === "gallery"
+    ? loadGalleryItems()
+    : loadAdminPackages()
+}
+  disabled={adminLoading || galleryBusy || packageBusy}
+>
+↻ Refresh
                 </button>
                 <button type="button" className="admin-logout" onClick={logoutAdmin}>Logout</button>
               </div>
             </div>
 
             <div className="admin-management-tabs">
-              <button type="button" className={activeAdminTab === "enquiries" ? "active" : ""} onClick={() => setActiveAdminTab("enquiries")}>Customer Enquiries</button>
-              <button type="button" className={activeAdminTab === "gallery" ? "active" : ""} onClick={() => { setActiveAdminTab("gallery"); setGalleryMessage(""); setGalleryError(""); }}>Photo Gallery</button>
-              <button type="button" className={activeAdminTab === "packages" ? "active" : ""} onClick={() => { setActiveAdminTab("packages"); setPackageMessage(""); setPackageError(""); loadAdminPackages(); }}>Packages</button>
-            </div>
+  <button
+    type="button"
+    className={activeAdminTab === "dashboard" ? "active" : ""}
+    onClick={() => setActiveAdminTab("dashboard")}
+  >
+    Dashboard
+  </button>
 
-            {activeAdminTab === "enquiries" ? (
+  <button
+    type="button"
+    className={activeAdminTab === "enquiries" ? "active" : ""}
+    onClick={() => setActiveAdminTab("enquiries")}
+  >
+    Customer Enquiries
+  </button>
+
+  <button
+    type="button"
+    className={activeAdminTab === "gallery" ? "active" : ""}
+    onClick={() => {
+      setActiveAdminTab("gallery");
+      setGalleryMessage("");
+      setGalleryError("");
+    }}
+  >
+    Photo Gallery
+  </button>
+
+  <button
+    type="button"
+    className={activeAdminTab === "packages" ? "active" : ""}
+    onClick={() => {
+      setActiveAdminTab("packages");
+      setPackageMessage("");
+      setPackageError("");
+      loadAdminPackages();
+    }}
+  >
+    Packages
+  </button>
+</div>
+
+            {activeAdminTab === "dashboard" ? (
+  <div className="admin-analytics">
+
+    <div className="analytics-heading">
+      <div>
+        <p className="admin-eyebrow">BUSINESS OVERVIEW</p>
+        <h3>Dashboard Analytics</h3>
+        <p>Your FunFly Holidays enquiry performance at a glance.</p>
+      </div>
+      <span>Live enquiry data</span>
+    </div>
+
+    {adminError && <div className="admin-error">{adminError}</div>}
+
+    <div className="analytics-stats-grid">
+      <div className="analytics-stat">
+        <span>Total Enquiries</span>
+        <strong>{totalEnquiries}</strong>
+        <small>All customer enquiries</small>
+      </div>
+
+      <div className="analytics-stat">
+        <span>Pending</span>
+        <strong>{pendingEnquiries}</strong>
+        <small>Awaiting response</small>
+      </div>
+
+      <div className="analytics-stat">
+        <span>Contacted</span>
+        <strong>{contactedEnquiries}</strong>
+        <small>Customers contacted</small>
+      </div>
+
+      <div className="analytics-stat">
+        <span>Completed</span>
+        <strong>{completedEnquiries}</strong>
+        <small>Completed enquiries</small>
+      </div>
+
+      <div className="analytics-stat">
+        <span>Total Travellers</span>
+        <strong>{totalTravellers}</strong>
+        <small>People across enquiries</small>
+      </div>
+    </div>
+
+    <div className="analytics-content-grid">
+
+      <div className="analytics-panel">
+        <h3>Monthly Enquiries</h3>
+        <p>Enquiries received during the last 6 months.</p>
+
+        <div className="analytics-chart">
+          {monthlyEnquiries.map((item, index) => (
+            <div className="analytics-chart-column" key={index}>
+              <strong>{item.count}</strong>
+              <div className="analytics-bar-track">
+                <div
+                  className="analytics-bar"
+                  style={{
+                    height: `${Math.max(
+                      5,
+                      (item.count / maxMonthlyEnquiries) * 100
+                    )}%`,
+                  }}
+                />
+              </div>
+              <small>{item.label}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="analytics-panel">
+        <h3>Popular Destinations</h3>
+        <p>Most enquired packages and destinations.</p>
+
+        {popularDestinations.length === 0 ? (
+          <div className="analytics-empty">
+            No destination data available yet.
+          </div>
+        ) : (
+          <div className="analytics-destination-list">
+            {popularDestinations.map(([name, count]) => (
+              <div className="analytics-destination" key={name}>
+                <strong>{name}</strong>
+                <span>{count} enquiries</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+    </div>
+
+    <div className="analytics-panel analytics-recent">
+      <div className="analytics-recent-heading">
+        <div>
+          <h3>Recent Enquiries</h3>
+          <p>Latest 5 customer enquiries.</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setActiveAdminTab("enquiries")}
+        >
+          View All
+        </button>
+      </div>
+
+      {recentEnquiries.length === 0 ? (
+        <div className="analytics-empty">
+          No customer enquiries received yet.
+        </div>
+      ) : (
+        <div className="analytics-recent-list">
+          {recentEnquiries.map(item => (
+            <div className="analytics-recent-item" key={item._id}>
+              <div>
+                <strong>{item.name || "Customer"}</strong>
+                <small>
+                  {item.packageName || item.destination || "General Enquiry"}
+                </small>
+              </div>
+
+              <span className={`analytics-status ${(item.status || "Pending").toLowerCase()}`}>
+                {item.status || "Pending"}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+
+  </div>
+) : activeAdminTab === "enquiries" ? (
               <>
                 <div className="admin-stat-card">
                   <span>Total Enquiries</span>
