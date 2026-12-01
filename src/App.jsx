@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import {
   Home,
@@ -295,6 +295,14 @@ function App() {
   const [adminError, setAdminError] = useState("");
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminEnquiries, setAdminEnquiries] = useState([]);
+  const [activeAdminTab, setActiveAdminTab] = useState("enquiries");
+  const [galleryItems, setGalleryItems] = useState([]);
+  const [galleryFile, setGalleryFile] = useState(null);
+  const [galleryTitle, setGalleryTitle] = useState("");
+  const [galleryCategory, setGalleryCategory] = useState("South India Tours");
+  const [galleryBusy, setGalleryBusy] = useState(false);
+  const [galleryMessage, setGalleryMessage] = useState("");
+  const [galleryError, setGalleryError] = useState("");
 
   const [selectedPackage, setSelectedPackage] = useState(null);
 
@@ -347,6 +355,7 @@ function App() {
     setShowEnquiry(false);
     setShowQuotation(false);
     setShowPhotoGallery(false);
+    setActiveAdminTab("enquiries");
     setMenuOpen(false);
     window.scrollTo(0, 0);
     const savedToken = localStorage.getItem("funflyAdminToken");
@@ -404,6 +413,79 @@ function App() {
       );
     } catch (error) {
       setAdminError(error.message || "Unable to update enquiry.");
+    }
+  };
+
+  // =====================================
+  // GALLERY MANAGEMENT
+  // =====================================
+
+  const loadGalleryItems = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/gallery`);
+      const data = await response.json().catch(() => []);
+      if (!response.ok) throw new Error(data.message || "Unable to load gallery photos.");
+      setGalleryItems(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Gallery loading failed:", error);
+    }
+  };
+
+  useEffect(() => {
+    loadGalleryItems();
+  }, []);
+
+  const uploadGalleryPhoto = async (e) => {
+    e.preventDefault();
+    if (!galleryFile) {
+      setGalleryError("Please choose a photo from your device.");
+      return;
+    }
+    setGalleryBusy(true);
+    setGalleryError("");
+    setGalleryMessage("");
+    try {
+      const formData = new FormData();
+      formData.append("image", galleryFile);
+      formData.append("title", galleryTitle.trim());
+      formData.append("category", galleryCategory);
+      const response = await fetch(`${API_BASE_URL}/api/gallery`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: formData,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Photo upload failed.");
+      setGalleryItems((items) => [data.photo, ...items]);
+      setGalleryFile(null);
+      setGalleryTitle("");
+      e.target.reset();
+      setGalleryMessage("Photo uploaded successfully and added to your website gallery!");
+    } catch (error) {
+      setGalleryError(error.message || "Unable to upload photo.");
+    } finally {
+      setGalleryBusy(false);
+    }
+  };
+
+  const deleteGalleryPhoto = async (photo) => {
+    if (!window.confirm(`Delete “${photo.title || "this photo"}” from the website gallery?`)) return;
+    setGalleryBusy(true);
+    setGalleryError("");
+    setGalleryMessage("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/gallery/${photo._id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Photo delete failed.");
+      setGalleryItems((items) => items.filter((item) => item._id !== photo._id));
+      setGalleryMessage("Photo deleted from the website gallery.");
+    } catch (error) {
+      setGalleryError(error.message || "Unable to delete photo.");
+    } finally {
+      setGalleryBusy(false);
     }
   };
 
@@ -756,56 +838,108 @@ Your journey, our responsibility.
           <div className="funfly-admin-content">
             <div className="admin-welcome-row">
               <div>
-                <p className="admin-eyebrow">OVERVIEW</p>
-                <h2>Customer Enquiries</h2>
-                <p>View and update the enquiries received from your website.</p>
+                <p className="admin-eyebrow">WELCOME TO YOUR CONTROL PANEL</p>
+                <h2>Manage FunFly Holidays</h2>
+                <p>Manage customer enquiries and website gallery photos from one place.</p>
               </div>
               <div className="admin-actions">
-                <button type="button" onClick={() => loadAdminEnquiries()} disabled={adminLoading}>
+                <button type="button" onClick={() => activeAdminTab === "enquiries" ? loadAdminEnquiries() : loadGalleryItems()} disabled={adminLoading || galleryBusy}>
                   ↻ Refresh
                 </button>
                 <button type="button" className="admin-logout" onClick={logoutAdmin}>Logout</button>
               </div>
             </div>
-            <div className="admin-stat-card">
-              <span>Total Enquiries</span>
-              <strong>{adminEnquiries.length}</strong>
+
+            <div className="admin-management-tabs">
+              <button type="button" className={activeAdminTab === "enquiries" ? "active" : ""} onClick={() => setActiveAdminTab("enquiries")}>Customer Enquiries</button>
+              <button type="button" className={activeAdminTab === "gallery" ? "active" : ""} onClick={() => { setActiveAdminTab("gallery"); setGalleryMessage(""); setGalleryError(""); }}>Photo Gallery</button>
             </div>
-            {adminError && <div className="admin-error">{adminError}</div>}
-            <div className="admin-table-wrap">
-              <table className="admin-enquiry-table">
-                <thead>
-                  <tr>
-                    <th>Customer</th><th>Contact</th><th>Package / Destination</th>
-                    <th>Travel Date</th><th>Persons</th><th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {adminLoading && adminEnquiries.length === 0 ? (
-                    <tr><td colSpan="6">Loading enquiries...</td></tr>
-                  ) : adminEnquiries.length === 0 ? (
-                    <tr><td colSpan="6">No enquiries found yet.</td></tr>
-                  ) : adminEnquiries.map((item) => (
-                    <tr key={item._id}>
-                      <td><strong>{item.name || "—"}</strong><small>{item.email || "—"}</small></td>
-                      <td>{item.phone || "—"}</td>
-                      <td><strong>{item.packageName || item.destination || "General Enquiry"}</strong></td>
-                      <td>{item.travelDate ? new Date(item.travelDate).toLocaleDateString("en-IN") : "—"}</td>
-                      <td>{item.travelers || 1}</td>
-                      <td>
-                        <select
-                          aria-label={`Status for ${item.name || "enquiry"}`}
-                          value={item.status || "Pending"}
-                          onChange={(e) => updateAdminEnquiryStatus(item._id, e.target.value)}
-                        >
-                          <option>Pending</option><option>Contacted</option><option>Completed</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+
+            {activeAdminTab === "enquiries" ? (
+              <>
+                <div className="admin-stat-card">
+                  <span>Total Enquiries</span>
+                  <strong>{adminEnquiries.length}</strong>
+                </div>
+                {adminError && <div className="admin-error">{adminError}</div>}
+                <div className="admin-table-wrap">
+                  <table className="admin-enquiry-table">
+                    <thead>
+                      <tr>
+                        <th>Customer</th><th>Contact</th><th>Package / Destination</th>
+                        <th>Travel Date</th><th>Persons</th><th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {adminLoading && adminEnquiries.length === 0 ? (
+                        <tr><td colSpan="6">Loading enquiries...</td></tr>
+                      ) : adminEnquiries.length === 0 ? (
+                        <tr><td colSpan="6">No enquiries found yet.</td></tr>
+                      ) : adminEnquiries.map((item) => (
+                        <tr key={item._id}>
+                          <td><strong>{item.name || "—"}</strong><small>{item.email || "—"}</small></td>
+                          <td>{item.phone || "—"}</td>
+                          <td><strong>{item.packageName || item.destination || "General Enquiry"}</strong></td>
+                          <td>{item.travelDate ? new Date(item.travelDate).toLocaleDateString("en-IN") : "—"}</td>
+                          <td>{item.travelers || 1}</td>
+                          <td>
+                            <select
+                              aria-label={`Status for ${item.name || "enquiry"}`}
+                              value={item.status || "Pending"}
+                              onChange={(e) => updateAdminEnquiryStatus(item._id, e.target.value)}
+                            >
+                              <option>Pending</option><option>Contacted</option><option>Completed</option>
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <div className="admin-gallery-manager">
+                <div className="admin-gallery-intro">
+                  <div>
+                    <p className="admin-eyebrow">UPDATE YOUR WEBSITE PHOTOS</p>
+                    <h3>Photo Gallery Manager</h3>
+                    <p>Choose photos directly from your mobile or laptop. Uploaded photos appear in the public website gallery.</p>
+                  </div>
+                  <div className="admin-gallery-count"><strong>{galleryItems.length}</strong><span>Uploaded Photos</span></div>
+                </div>
+
+                <form className="admin-gallery-upload" onSubmit={uploadGalleryPhoto}>
+                  <label className="admin-upload-dropzone">
+                    <span className="admin-upload-icon">＋</span>
+                    <strong>{galleryFile ? galleryFile.name : "Choose a photo from your device"}</strong>
+                    <small>JPG, PNG or WEBP · Maximum 10 MB</small>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { setGalleryFile(e.target.files?.[0] || null); setGalleryError(""); setGalleryMessage(""); }} />
+                  </label>
+                  <div className="admin-gallery-fields">
+                    <label>Photo title<input type="text" value={galleryTitle} onChange={(e) => setGalleryTitle(e.target.value)} placeholder="Example: Munnar Trip Memories" maxLength="80" /></label>
+                    <label>Category<select value={galleryCategory} onChange={(e) => setGalleryCategory(e.target.value)}><option>South India Tours</option><option>Kerala</option><option>Karnataka</option><option>Tamil Nadu</option><option>International Tours</option><option>Customer Memories</option><option>Other</option></select></label>
+                  </div>
+                  {galleryError && <div className="admin-error">{galleryError}</div>}
+                  {galleryMessage && <div className="admin-success">{galleryMessage}</div>}
+                  <button className="admin-upload-submit" type="submit" disabled={galleryBusy || !galleryFile}>{galleryBusy ? "Please wait..." : "Upload Photo to Website"}</button>
+                </form>
+
+                <div className="admin-gallery-list-heading"><h3>Uploaded Gallery Photos</h3><span>{galleryItems.length} photos</span></div>
+                {galleryItems.length === 0 ? (
+                  <div className="admin-gallery-empty">No photos uploaded yet. Choose a photo above to add it to your website gallery.</div>
+                ) : (
+                  <div className="admin-gallery-grid">
+                    {galleryItems.map((photo) => (
+                      <article className="admin-gallery-card" key={photo._id}>
+                        <img src={photo.imageUrl} alt={photo.title || "FunFly gallery"} />
+                        <div><strong>{photo.title || "FunFly Holidays"}</strong><small>{photo.category || "Travel Memories"}</small></div>
+                        <button type="button" onClick={() => deleteGalleryPhoto(photo)} disabled={galleryBusy}>Delete Photo</button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -844,12 +978,9 @@ Your journey, our responsibility.
         </div>
 
         <div className="full-gallery-grid">
-          {galleryPhotos.map((photo, index) => (
-            <div className="full-gallery-image" key={photo}>
-              <img
-                src={`https://images.unsplash.com/${photo}?w=1000`}
-                alt={`FunFly Travel Photo ${index + 1}`}
-              />
+          {(galleryItems.length ? galleryItems : galleryPhotos.map((photo, index) => ({ _id: photo, imageUrl: `https://images.unsplash.com/${photo}?w=1000`, title: `FunFly Travel Photo ${index + 1}` }))).map((photo, index) => (
+            <div className="full-gallery-image" key={photo._id || photo.imageUrl}>
+              <img src={photo.imageUrl} alt={photo.title || `FunFly Travel Photo ${index + 1}`} loading="lazy" />
             </div>
           ))}
         </div>
@@ -1439,13 +1570,9 @@ Your journey, our responsibility.
         <h2>Captured Moments & Stories</h2>
 
         <div className="gallery-grid">
-          {galleryPhotos.map((photo, index) => (
-            <div className="gallery-image" key={photo}>
-              <img
-                src={`https://images.unsplash.com/${photo}?w=700`}
-                alt={`FunFly Travel Memory ${index + 1}`}
-                loading="lazy"
-              />
+          {(galleryItems.length ? galleryItems : galleryPhotos.map((photo, index) => ({ _id: photo, imageUrl: `https://images.unsplash.com/${photo}?w=700`, title: `FunFly Travel Memory ${index + 1}` }))).map((photo, index) => (
+            <div className="gallery-image" key={photo._id || photo.imageUrl}>
+              <img src={photo.imageUrl} alt={photo.title || `FunFly Travel Memory ${index + 1}`} loading="lazy" />
             </div>
           ))}
         </div>
