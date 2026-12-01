@@ -670,8 +670,10 @@ const deleteAdminEnquiry = async (id) => {
   useEffect(() => {
     loadGalleryItems();
     loadPublicPackages();
-    loadApprovedReviews();
   }, []);
+  useEffect(() => {
+  loadApprovedReviews();
+}, []);
   const loadPublicPackages = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/api/packages`);
@@ -2439,69 +2441,86 @@ Your journey, our responsibility.
 
       {/* REVIEWS SECTION */}
 
-      <section className="reviews-section">
-        <span className="section-label">
-          TRAVELER STORIES
-        </span>
+      
+<section className="reviews-section">
+  <span className="section-label">
+    TRAVELER STORIES
+  </span>
 
-        <h2>Loved by Hundreds of Happy Travelers</h2>
+  <h2>Loved by Hundreds of Happy Travelers</h2>
 
-        <p>
-          Read honest reviews from families, couples,
-          and college groups who journeyed with us.
+  <p>
+    Read honest reviews from families, couples,
+    and college groups who journeyed with us.
+  </p>
+
+  <div className="reviews-grid">
+    {[
+      {
+        name: "Karthik R.",
+        city: "Chennai",
+        trip: "Cochin – Munnar, 2D/1N",
+        review:
+          "Our Munnar family trip arranged by FunFly was unbelievable! The driver was very polite, hotel had misty mountain views, and the pricing was super genuine. Highly recommended!",
+        rating: 5,
+        sample: true,
+      },
+      {
+        name: "Priya & Vignesh",
+        city: "Coimbatore",
+        trip: "Munnar & Alleppey Honeymoon",
+        review:
+          "Booked our honeymoon to Alleppey houseboat and Munnar. The candle light dinner and flower decoration were magical. 10/10 service by the team!",
+        rating: 5,
+        sample: true,
+      },
+      {
+        name: "Suresh Kumar",
+        city: "Salem",
+        trip: "Goa, College IV Tour",
+        review:
+          "Organized our college IV to Goa with 45 students. Everything from luxury bus, beach resort, buffet food, and party cruise was perfectly handled!",
+        rating: 5,
+        sample: true,
+      },
+    ].concat(
+      approvedReviews.map((review) => ({
+        name: review.customerName,
+        city: "",
+        trip: review.packageName || "FunFly Holidays",
+        review: review.comment,
+        rating: Math.max(0, Math.min(5, Number(review.rating) || 0)),
+        sample: false,
+      }))
+    ).map((review, index) => (
+      <div className="review-card" key={review.sample ? `sample-${index}` : `customer-${approvedReviews[index - 3]?._id || index}`}>
+        <div className="review-top">
+          <div className="review-stars">
+            {"★".repeat(review.rating)}
+            {"☆".repeat(5 - review.rating)}
+          </div>
+
+          <span>Verified Trip</span>
+        </div>
+
+        <p className="review-text">
+          "{review.review}"
         </p>
 
-        <div className="reviews-grid">
-          {[
-            {
-              name: "Karthik R.",
-              city: "Chennai",
-              trip: "Cochin – Munnar, 2D/1N",
-              review:
-                "Our Munnar family trip arranged by FunFly was unbelievable! The driver was very polite, hotel had misty mountain views, and the pricing was super genuine. Highly recommended!",
-            },
-            {
-              name: "Priya & Vignesh",
-              city: "Coimbatore",
-              trip: "Munnar & Alleppey Honeymoon",
-              review:
-                "Booked our honeymoon to Alleppey houseboat and Munnar. The candle light dinner and flower decoration were magical. 10/10 service by the team!",
-            },
-            {
-              name: "Suresh Kumar",
-              city: "Salem",
-              trip: "Goa, College IV Tour",
-              review:
-                "Organized our college IV to Goa with 45 students. Everything from luxury bus, beach resort, buffet food, and party cruise was perfectly handled!",
-            },
-          ].map((review, index) => (
-            <div className="review-card" key={index}>
-              <div className="review-top">
-                <div className="review-stars">
-                  ★★★★★
-                </div>
+        <div className="review-footer">
+          <div>
+            <h4>{review.name}</h4>
+            {review.city && <span>{review.city}</span>}
+          </div>
 
-                <span>Verified Trip</span>
-              </div>
-
-              <p className="review-text">
-                "{review.review}"
-              </p>
-
-              <div className="review-footer">
-                <div>
-                  <h4>{review.name}</h4>
-                  <span>{review.city}</span>
-                </div>
-
-                <div className="review-trip">
-                  {review.trip}
-                </div>
-              </div>
-            </div>
-          ))}
+          <div className="review-trip">
+            {review.trip}
+          </div>
         </div>
-      </section>
+      </div>
+    ))}
+  </div>
+</section>
 
       {/* FAQ SECTION */}
 
