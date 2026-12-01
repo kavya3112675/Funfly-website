@@ -7234,3 +7234,22 @@ section[id] {
     padding: 12px;
   }
 }
+
+.admin-delete-enquiry {
+  background: #fff0f0;
+  color: #d62828;
+  border: 1px solid #ffd0d0;
+  padding: 8px 13px;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+  white-space: nowrap;
+}
+
+.admin-delete-enquiry:hover {
+  background: #d62828;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(214, 40, 40, 0.2);
+}

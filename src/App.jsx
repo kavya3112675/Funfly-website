@@ -448,6 +448,41 @@ const loadAdminEnquiries = async (token = adminToken) => {
     }
   };
 
+const deleteAdminEnquiry = async (id) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this enquiry? This action cannot be undone."
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch(
+  `${API_BASE_URL}/api/enquiries/${id}`,
+  {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${adminToken}`,
+    },
+  }
+);
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to delete enquiry");
+    }
+
+    setAdminEnquiries((previous) =>
+      previous.filter((item) => item._id !== id)
+    );
+
+    alert("Enquiry deleted successfully!");
+  } catch (error) {
+    alert(error.message || "Something went wrong!");
+  }
+};
+
+
   // =====================================
   // GALLERY MANAGEMENT
   // =====================================
@@ -1229,14 +1264,17 @@ Your journey, our responsibility.
                     <thead>
                       <tr>
                         <th>Customer</th><th>Contact</th><th>Package / Destination</th>
-                        <th>Travel Date</th><th>Persons</th><th>Status</th>
+                        <th>Travel Date</th>
+                        <th>Persons</th>
+                        <th>Status</th>
+                        <th>Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {adminLoading && adminEnquiries.length === 0 ? (
-                        <tr><td colSpan="6">Loading enquiries...</td></tr>
+                        <tr><td colSpan="7">Loading enquiries...</td></tr>
                       ) : adminEnquiries.length === 0 ? (
-                        <tr><td colSpan="6">No enquiries found yet.</td></tr>
+                        <tr><td colSpan="7">No enquiries found yet.</td></tr>
                       ) : adminEnquiries.map((item) => (
                         <tr key={item._id}>
                           <td><strong>{item.name || "—"}</strong><small>{item.email || "—"}</small></td>
@@ -1253,6 +1291,15 @@ Your journey, our responsibility.
                               <option>Pending</option><option>Contacted</option><option>Completed</option>
                             </select>
                           </td>
+                          <td>
+                          <button
+                            type="button"
+                            className="admin-delete-enquiry"
+                            onClick={() => deleteAdminEnquiry(item._id)}
+                          >
+                            🗑 Delete
+                          </button>
+                        </td>
                         </tr>
                       ))}
                     </tbody>

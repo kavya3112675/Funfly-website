@@ -1,3 +1,4 @@
+
 const Enquiry = require("../models/Enquiry");
 
 // Create New Enquiry
@@ -65,8 +66,30 @@ const updateEnquiryStatus = async (req, res) => {
   }
 };
 
+// Delete Enquiry
+const deleteEnquiry = async (req, res) => {
+  try {
+    const enquiry = await Enquiry.findByIdAndDelete(req.params.id);
+
+    if (!enquiry) {
+      return res.status(404).json({
+        message: "Enquiry not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Enquiry deleted successfully!",
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Failed to delete enquiry",
+    });
+  }
+};
+
 module.exports = {
   createEnquiry,
   getEnquiries,
   updateEnquiryStatus,
+  deleteEnquiry,
 };
