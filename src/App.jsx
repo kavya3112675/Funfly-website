@@ -22,7 +22,9 @@ import "./App.css";
 import "./Funfly-style.css";
 
 // Deployed FunFly Holidays backend
-const API_BASE_URL = "https://funfly-website.onrender.com";
+const API_BASE_URL = import.meta.env.DEV
+  ? "http://localhost:5000"
+  : "https://funfly-website.onrender.com";
 
 const saveEnquiryToDatabase = async (enquiryData) => {
   const response = await fetch(`${API_BASE_URL}/api/enquiries`, {
@@ -303,6 +305,13 @@ function App() {
   const [galleryBusy, setGalleryBusy] = useState(false);
   const [galleryMessage, setGalleryMessage] = useState("");
   const [galleryError, setGalleryError] = useState("");
+  const [tourPackages, setTourPackages] = useState(packages);
+  const [adminPackages, setAdminPackages] = useState([]);
+  const [packageForm, setPackageForm] = useState({ name: "", category: "Kerala", days: "2D | 1N", tag: "Popular", image: "", price: "", isActive: true });
+  const [editingPackageId, setEditingPackageId] = useState("");
+  const [packageBusy, setPackageBusy] = useState(false);
+  const [packageMessage, setPackageMessage] = useState("");
+  const [packageError, setPackageError] = useState("");
 
   const [selectedPackage, setSelectedPackage] = useState(null);
 
@@ -433,7 +442,84 @@ function App() {
 
   useEffect(() => {
     loadGalleryItems();
+    loadPublicPackages();
   }, []);
+
+  const loadPublicPackages = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/packages`);
+      const data = await response.json().catch(() => []);
+      if (!response.ok) throw new Error(data.message || "Unable to load packages.");
+      if (Array.isArray(data)) setTourPackages(data);
+    } catch (error) {
+      console.error("Package loading failed:", error);
+    }
+  };
+
+  const loadAdminPackages = async () => {
+    setPackageBusy(true);
+    setPackageError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/packages/manage`, { headers: { Authorization: `Bearer ${adminToken}` } });
+      const data = await response.json().catch(() => []);
+      if (!response.ok) throw new Error(data.message || "Unable to load packages.");
+      setAdminPackages(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setPackageError(error.message || "Unable to load packages.");
+    } finally {
+      setPackageBusy(false);
+    }
+  };
+
+  const savePackage = async (e) => {
+    e.preventDefault();
+    setPackageBusy(true); setPackageError(""); setPackageMessage("");
+    try {
+      const url = editingPackageId ? `${API_BASE_URL}/api/packages/${editingPackageId}` : `${API_BASE_URL}/api/packages`;
+      const response = await fetch(url, { method: editingPackageId ? "PUT" : "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` }, body: JSON.stringify({ ...packageForm, price: Number(packageForm.price) }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Unable to save package.");
+      setPackageMessage(editingPackageId ? "Package updated successfully." : "New package added successfully.");
+      setPackageForm({ name: "", category: "Kerala", days: "2D | 1N", tag: "Popular", image: "", price: "", isActive: true });
+      setEditingPackageId("");
+      await loadAdminPackages(); await loadPublicPackages();
+    } catch (error) { setPackageError(error.message || "Unable to save package."); }
+    finally { setPackageBusy(false); }
+  };
+
+  const startEditPackage = (item) => {
+    setEditingPackageId(item._id);
+    setPackageForm({ name: item.name, category: item.category, days: item.days, tag: item.tag || "Popular", image: item.image, price: String(item.price), isActive: item.isActive !== false });
+    setPackageMessage(""); setPackageError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const deleteTourPackage = async (item) => {
+    if (!window.confirm(`Delete package “${item.name}”?`)) return;
+    setPackageBusy(true); setPackageError(""); setPackageMessage("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/packages/${item._id}`, { method: "DELETE", headers: { Authorization: `Bearer ${adminToken}` } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Unable to delete package.");
+      setPackageMessage("Package deleted successfully.");
+      await loadAdminPackages(); await loadPublicPackages();
+      if (selectedPackage?._id === item._id) setSelectedPackage(null);
+    } catch (error) { setPackageError(error.message || "Unable to delete package."); }
+    finally { setPackageBusy(false); }
+  };
+
+  const togglePackageVisibility = async (item) => {
+    setPackageBusy(true); setPackageError(""); setPackageMessage("");
+    try {
+      const payload = { name: item.name, category: item.category, days: item.days, tag: item.tag || "Popular", image: item.image, price: item.price, isActive: !item.isActive };
+      const response = await fetch(`${API_BASE_URL}/api/packages/${item._id}`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken}` }, body: JSON.stringify(payload) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Unable to update visibility.");
+      setPackageMessage(payload.isActive ? "Package is now visible on the website." : "Package hidden from the website.");
+      await loadAdminPackages(); await loadPublicPackages();
+    } catch (error) { setPackageError(error.message || "Unable to update visibility."); }
+    finally { setPackageBusy(false); }
+  };
 
   const uploadGalleryPhoto = async (e) => {
     e.preventDefault();
@@ -495,8 +581,8 @@ function App() {
 
   const filteredPackages =
     activeCategory === "All"
-      ? packages
-      : packages.filter(
+      ? tourPackages
+      : tourPackages.filter(
           (item) => item.category === activeCategory
         );
 
@@ -543,7 +629,7 @@ function App() {
   const handleQuotationPackageChange = (e) => {
     const selectedName = e.target.value;
 
-    const selected = packages.find(
+    const selected = tourPackages.find(
       (item) => item.name === selectedName
     );
 
@@ -696,7 +782,7 @@ Thank you!
   // =====================================
 
   const packagePrice = selectedPackage
-    ? samplePackagePrices[selectedPackage.name] || 5999
+    ? Number(tourPackages.find(item => item.name === selectedPackage.name)?.price ?? selectedPackage.price ?? samplePackagePrices[selectedPackage.name] ?? 5999)
     : 0;
 
   const quotationPersons = Math.max(
@@ -843,7 +929,7 @@ Your journey, our responsibility.
                 <p>Manage customer enquiries and website gallery photos from one place.</p>
               </div>
               <div className="admin-actions">
-                <button type="button" onClick={() => activeAdminTab === "enquiries" ? loadAdminEnquiries() : loadGalleryItems()} disabled={adminLoading || galleryBusy}>
+                <button type="button" onClick={() => activeAdminTab === "enquiries" ? loadAdminEnquiries() : activeAdminTab === "gallery" ? loadGalleryItems() : loadAdminPackages()} disabled={adminLoading || galleryBusy || packageBusy}>
                   ↻ Refresh
                 </button>
                 <button type="button" className="admin-logout" onClick={logoutAdmin}>Logout</button>
@@ -853,6 +939,7 @@ Your journey, our responsibility.
             <div className="admin-management-tabs">
               <button type="button" className={activeAdminTab === "enquiries" ? "active" : ""} onClick={() => setActiveAdminTab("enquiries")}>Customer Enquiries</button>
               <button type="button" className={activeAdminTab === "gallery" ? "active" : ""} onClick={() => { setActiveAdminTab("gallery"); setGalleryMessage(""); setGalleryError(""); }}>Photo Gallery</button>
+              <button type="button" className={activeAdminTab === "packages" ? "active" : ""} onClick={() => { setActiveAdminTab("packages"); setPackageMessage(""); setPackageError(""); loadAdminPackages(); }}>Packages</button>
             </div>
 
             {activeAdminTab === "enquiries" ? (
@@ -897,7 +984,7 @@ Your journey, our responsibility.
                   </table>
                 </div>
               </>
-            ) : (
+            ) : activeAdminTab === "gallery" ? (
               <div className="admin-gallery-manager">
                 <div className="admin-gallery-intro">
                   <div>
@@ -938,6 +1025,26 @@ Your journey, our responsibility.
                     ))}
                   </div>
                 )}
+              </div>
+            ) : (
+              <div className="admin-gallery-manager">
+                <div className="admin-gallery-intro"><div><p className="admin-eyebrow">MANAGE YOUR TOUR CATALOGUE</p><h3>Tour Packages Manager</h3><p>Add, edit prices, hide or delete packages. Changes update the live website and quotation generator.</p></div><div className="admin-gallery-count"><strong>{adminPackages.length}</strong><span>Total Packages</span></div></div>
+                <form className="admin-gallery-upload" onSubmit={savePackage}>
+                  <h3>{editingPackageId ? "Edit Tour Package" : "Add New Tour Package"}</h3>
+                  <div className="admin-gallery-fields">
+                    <label>Package name<input required value={packageForm.name} onChange={e => setPackageForm(v => ({...v,name:e.target.value}))} placeholder="Example: Cochin – Munnar" /></label>
+                    <label>Category<select value={packageForm.category} onChange={e => setPackageForm(v => ({...v,category:e.target.value}))}><option>Kerala</option><option>Karnataka</option><option>Tamil Nadu</option><option>International</option><option>Other</option></select></label>
+                    <label>Duration<input required value={packageForm.days} onChange={e => setPackageForm(v => ({...v,days:e.target.value}))} placeholder="2D | 1N" /></label>
+                    <label>Price per person (₹)<input required type="number" min="0" value={packageForm.price} onChange={e => setPackageForm(v => ({...v,price:e.target.value}))} placeholder="6999" /></label>
+                    <label>Tag<input value={packageForm.tag} onChange={e => setPackageForm(v => ({...v,tag:e.target.value}))} placeholder="Popular" /></label>
+                    <label>Image URL<input required type="url" value={packageForm.image} onChange={e => setPackageForm(v => ({...v,image:e.target.value}))} placeholder="https://..." /></label>
+                  </div>
+                  <label style={{display:"flex",alignItems:"center",gap:10,marginTop:12}}><input type="checkbox" checked={packageForm.isActive} onChange={e => setPackageForm(v => ({...v,isActive:e.target.checked}))} /> Show this package on website</label>
+                  {packageError && <div className="admin-error">{packageError}</div>}{packageMessage && <div className="admin-success">{packageMessage}</div>}
+                  <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:16}}><button className="admin-upload-submit" type="submit" disabled={packageBusy}>{packageBusy ? "Saving..." : editingPackageId ? "Save Package Changes" : "Add Package"}</button>{editingPackageId && <button type="button" onClick={() => {setEditingPackageId("");setPackageForm({name:"",category:"Kerala",days:"2D | 1N",tag:"Popular",image:"",price:"",isActive:true});}} className="admin-upload-submit">Cancel Edit</button>}</div>
+                </form>
+                <div className="admin-gallery-list-heading"><h3>All Tour Packages</h3><span>{adminPackages.length} packages</span></div>
+                <div className="admin-gallery-grid">{adminPackages.map(item => <article className="admin-gallery-card admin-package-card" key={item._id}><img src={item.image} alt={item.name}/><div><strong>{item.name}</strong><small>{item.category} · {item.days} · ₹{Number(item.price).toLocaleString("en-IN")} / person</small><small>{item.isActive ? "Visible on website" : "Hidden from website"}</small></div><button type="button" onClick={() => startEditPackage(item)} disabled={packageBusy}>Edit</button><button type="button" onClick={() => togglePackageVisibility(item)} disabled={packageBusy}>{item.isActive ? "Hide" : "Show"}</button><button type="button" onClick={() => deleteTourPackage(item)} disabled={packageBusy}>Delete</button></article>)}</div>
               </div>
             )}
           </div>
@@ -1038,7 +1145,7 @@ Your journey, our responsibility.
             >
               <option value="">Choose a tour package</option>
 
-              {packages.map((item) => (
+              {tourPackages.map((item) => (
                 <option key={item.name} value={item.name}>
                   {item.name}
                 </option>
@@ -1383,7 +1490,7 @@ Your journey, our responsibility.
               setShowAll(false);
             }}
           >
-            ✨ All Places (22)
+            ✨ All Places ({tourPackages.length})
           </button>
 
           <button
@@ -1393,7 +1500,7 @@ Your journey, our responsibility.
               setShowAll(false);
             }}
           >
-            🌴 Kerala (10)
+            🌴 Kerala ({tourPackages.filter(item => item.category === "Kerala").length})
           </button>
 
           <button
@@ -1403,7 +1510,7 @@ Your journey, our responsibility.
               setShowAll(false);
             }}
           >
-            🏞 Karnataka (6)
+            🏞 Karnataka ({tourPackages.filter(item => item.category === "Karnataka").length})
           </button>
 
           <button
@@ -1413,7 +1520,7 @@ Your journey, our responsibility.
               setShowAll(false);
             }}
           >
-            🛕 Tamil Nadu (6)
+            🛕 Tamil Nadu ({tourPackages.filter(item => item.category === "Tamil Nadu").length})
           </button>
         </div>
 

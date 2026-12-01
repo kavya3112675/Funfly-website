@@ -6,6 +6,7 @@ const connectDB = require("./config/db");
 const adminRoutes = require("./routes/adminRoutes");
 const enquiryRoutes = require("./routes/enquiryRoutes");
 const galleryRoutes = require("./routes/galleryRoutes");
+const packageRoutes = require("./routes/packageRoutes");
 
 const app = express();
 
@@ -15,6 +16,7 @@ app.use(express.json());
 app.use("/api/admin", adminRoutes);
 app.use("/api/enquiries", enquiryRoutes);
 app.use("/api/gallery", galleryRoutes);
+app.use("/api/packages", packageRoutes);
 
 // Test API
 app.get("/", (req, res) => {
