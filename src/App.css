@@ -5757,7 +5757,7 @@ section[id] {
   display: flex; align-items: center; justify-content: space-between; gap: 20px;
 }
 .funfly-admin-topbar { max-width: 1180px; margin: 0 auto 55px; }
-.funfly-admin-topbar span, .admin-eyebrow {
+.funfly-admin-topbar span, .admin-eyebrow, h1 {
   color: #ef8b24; font-size: 12px; font-weight: 800; letter-spacing: 2px;
 }
 .funfly-admin-topbar h1 { margin: 6px 0 0; font-size: clamp(26px, 4vw, 38px); }
