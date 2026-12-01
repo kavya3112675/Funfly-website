@@ -2265,26 +2265,6 @@ Your journey, our responsibility.
       <p>Real experiences from our happy travellers.</p>
     </div>
 
-    <div className="reviews-grid">
-      {approvedReviews.length > 0 ? (
-        approvedReviews.map((review) => (
-          <div className="review-card" key={review._id}>
-            <div className="review-stars">
-              {"★".repeat(review.rating)}
-              {"☆".repeat(5 - review.rating)}
-            </div>
-            <p>"{review.comment}"</p>
-            <h3>{review.customerName}</h3>
-            <small>{review.packageName}</small>
-          </div>
-        ))
-      ) : (
-        <p className="no-reviews">
-          Be the first to share your travel experience!
-        </p>
-      )}
-    </div>
-
     <button
       className="write-review-btn"
       onClick={() => setShowReviewForm(true)}

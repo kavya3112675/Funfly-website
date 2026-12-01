@@ -7607,3 +7607,37 @@ section[id] {
     padding: 17px;
   }
 }
+
+/* UNIFORM TRAVELER REVIEW CARDS */
+
+.reviews-grid {
+  align-items: stretch;
+}
+
+.review-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 320px;
+  box-sizing: border-box;
+}
+
+.review-text {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  line-height: 1.7;
+  min-height: 8.5em;
+  overflow-wrap: anywhere;
+}
+
+.review-footer {
+  margin-top: auto;
+  min-height: 55px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
