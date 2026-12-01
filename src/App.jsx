@@ -2739,7 +2739,7 @@ Your journey, our responsibility.
             </p>
 
             <p>
-              <strong>Coordinators:</strong> Deepak, Deepan, Joshva
+              <strong>Coordinators:</strong> Deepak, Deepan, Joshua
             </p>
           </div>
 
