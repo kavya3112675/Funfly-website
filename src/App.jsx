@@ -2751,7 +2751,7 @@ Your journey, our responsibility.
             <p>Namakkal, Tamil Nadu - 627015</p>
 
             <a
-              href="https://www.instagram.com/fun_fly_holidays_offical_/"
+              href="https://www.instagram.com/fun_fly_holidays_official_?utm_source=ig_web_button_share_sheet&gwpx=ZDNlZDc0MzIxNw=="
               target="_blank"
               rel="noreferrer"
             >
